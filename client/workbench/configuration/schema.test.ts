@@ -73,3 +73,30 @@ test("Std's markupBar options are Editor booleans in the Configuration tab", asy
   expect(() => config.set("markupBar.lineHandle", false)).not.toThrow();
   expect(() => config.set("markupBar.other", true)).toThrow();
 });
+
+test("Std's language option is an Appearance enum, Chinese by default", async () => {
+  const lua = [
+    "libraries/Library/Std/APIs/Schema.md",
+    "libraries/Library/Std/Config.md",
+  ]
+    .map((path) => extractSpaceLuaFromPageText(readFileSync(path, "utf8")))
+    .join("\n");
+  const config = await loadConfig([{ ref: "test", code: lua }], {}, false);
+  const index = buildSchemaIndex({
+    schemas: config.schemas,
+    values: {},
+    categories: {},
+  });
+  const fields = index.categoryMap.Appearance.filter(
+    (f) => f.path === "language",
+  );
+  expect(fields.map((f) => f.path)).toEqual(["language"]);
+  const schema = fields[0].schema;
+  expect(schema.type).toBe("string");
+  expect(schema.enum).toEqual(["zh-CN", "en"]);
+  expect(schema.default).toBe("zh-CN");
+  expect(schema.ui.label).toBe("Language");
+  expect(config.get("language", null)).toBe("zh-CN");
+  expect(() => config.set("language", "en")).not.toThrow();
+  expect(() => config.set("language", "fr")).toThrow();
+});

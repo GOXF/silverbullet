@@ -394,10 +394,7 @@ describe("schema helpers", () => {
         ],
       ],
     ],
-    [
-      "enum",
-      [["open", { value: "done", icon: "circle-check", done: true }]],
-    ],
+    ["enum", [["open", { value: "done", icon: "circle-check", done: true }]]],
     ["enum", [[{ value: "open" }, "done"]]],
     ["tags", []],
     ["tags", [{ description: "d", nullable: true }]],
