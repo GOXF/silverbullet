@@ -150,6 +150,14 @@ config.define("theme", {
   ui = { category = "Appearance", label = "Theme", priority = 5, theme = true },
 })
 
+config.define("language", {
+  type = "string",
+  description = "Language of the client interface. Untranslated strings stay in English.",
+  enum = { "zh-CN", "en" },
+  default = "zh-CN",
+  ui = { category = "Appearance", label = "Language", priority = 4 },
+})
+
 config.define("accentColor", {
   type = "string",
   description = "Accent color for links, buttons, checkboxes and selections, on top of the theme's. Any CSS color, such as #c2410c. Leave empty for the theme's own.",

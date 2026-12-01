@@ -1,4 +1,5 @@
 import { Button } from "@silverbulletmd/silverbullet/ui";
+import { t, useLocale } from "@silverbulletmd/silverbullet/lib/i18n";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { CONFIG_PAGE } from "../../config_management/config_page.ts";
 import { openRef } from "../shared/action.ts";
@@ -33,6 +34,9 @@ export function ConfigurationView({
   showing,
 }: TabProps) {
   useModel(model);
+  // i18n proof: re-renders this view when the locale changes. P0 translates
+  // the rest of this view.
+  useLocale();
   const [phrases, setPhrases] = useState<Record<Section, string>>({
     configuration: "",
     keyBindings: "",
@@ -71,7 +75,7 @@ export function ConfigurationView({
   const items: SidebarItem<Section>[] = [
     {
       key: "configuration",
-      label: "Configuration",
+      label: t("Configuration"),
       count: fieldCount,
       children: index.sortedCategoryNames.map((name) => ({
         key: name,
@@ -79,7 +83,11 @@ export function ConfigurationView({
         count: index.categoryMap[name].length,
       })),
     },
-    { key: "keyBindings", label: "Key bindings", count: commandNames.length },
+    {
+      key: "keyBindings",
+      label: t("Key bindings"),
+      count: commandNames.length,
+    },
   ];
 
   const scrollToCategory = (name: string) => {

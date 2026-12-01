@@ -4,6 +4,10 @@ import {
 } from "@silverbulletmd/silverbullet/constants";
 import { safeRun } from "@silverbulletmd/silverbullet/lib/async";
 import { applyCachedFonts } from "@silverbulletmd/silverbullet/lib/fonts";
+import {
+  resolveLocale,
+  setLocale,
+} from "@silverbulletmd/silverbullet/lib/i18n";
 import { loadConfig } from "./boot_config.ts";
 import { loadBootFiles } from "./boot_fetch.ts";
 import { Client } from "./client.ts";
@@ -162,6 +166,15 @@ safeRun(async () => {
     alert("Could not load boot scripts, check your browser's logs");
     return;
   }
+
+  // Client language: the space's `language` setting, Chinese by default.
+  // Untranslated strings fall back to English (see plug-api/lib/i18n.ts).
+  setLocale(resolveLocale(config!.get("language", "zh-CN")));
+  config!.onChange((path) => {
+    if (path[0] === "language") {
+      setLocale(resolveLocale(config!.get("language", "zh-CN")));
+    }
+  });
 
   let encryptionKey: CryptoKey | undefined;
   if (
