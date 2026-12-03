@@ -90,15 +90,13 @@ function suspectReason(text: string): string | undefined {
 
 function levelFor(file: string): "P0" | "P1" | "P2" {
   if (file.startsWith("plugs/")) return "P2";
-  if (
-    P0_DIRS.some((d) => file.startsWith(d)) || P0_FILES.includes(file)
-  ) {
+  if (P0_DIRS.some((d) => file.startsWith(d)) || P0_FILES.includes(file)) {
     return "P0";
   }
   return "P1";
 }
 
-function templateText(node: ts.TemplateExpression, text: string): string {
+function templateText(node: ts.TemplateExpression, _text: string): string {
   let out = node.head.text;
   for (const span of node.templateSpans) {
     const expr = span.expression;
@@ -173,25 +171,37 @@ for (const dir of SOURCE_DIRS) {
   for (const file of files) {
     const rel = path.relative(ROOT, file);
     const text = readFileSync(file, "utf8");
-    const sf = ts.createSourceFile(
-      file,
-      text,
-      ts.ScriptTarget.Latest,
-      true,
-    );
+    const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
     const visit = (node: ts.Node): void => {
-      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) {
+      if (
+        ts.isStringLiteral(node) ||
+        ts.isNoSubstitutionTemplateLiteral(node)
+      ) {
         if (
-          !isModuleSpecifier(node) && !isObjectKey(node) && !isCodeSample(node)
+          !isModuleSpecifier(node) &&
+          !isObjectKey(node) &&
+          !isCodeSample(node)
         ) {
-          add(node.text, rel, sf.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+          add(
+            node.text,
+            rel,
+            sf.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+          );
         }
       } else if (ts.isTemplateExpression(node)) {
         if (!isCodeSample(node)) {
-          add(templateText(node, text), rel, sf.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+          add(
+            templateText(node, text),
+            rel,
+            sf.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+          );
         }
       } else if (ts.isJsxText(node)) {
-        add(node.text, rel, sf.getLineAndCharacterOfPosition(node.getStart()).line + 1);
+        add(
+          node.text,
+          rel,
+          sf.getLineAndCharacterOfPosition(node.getStart()).line + 1,
+        );
       }
       ts.forEachChild(node, visit);
     };
@@ -231,12 +241,13 @@ for (const e of list) counts[e.level] = (counts[e.level] ?? 0) + 1;
 
 const out = {
   generated: new Date().toISOString().slice(0, 10),
-  source: "client/ + plugs/ + plug-api/ (TS/TSX, tests excluded) + Std Config.md Lua labels",
+  source:
+    "client/ + plugs/ + plug-api/ (TS/TSX, tests excluded) + Std Config.md Lua labels",
   method:
     "TypeScript AST: string literals, template literals, JSX text. Module paths and object keys dropped; code-like strings kept as 'suspect' for review. Keys are the English strings themselves.",
   counts: { total: list.length, ...counts },
   entries: list,
 };
-writeFileSync(OUT, JSON.stringify(out, null, 2) + "\n");
+writeFileSync(OUT, `${JSON.stringify(out, null, 2)}\n`);
 console.log(`Wrote ${OUT}`);
 console.log(JSON.stringify(out.counts, null, 2));
