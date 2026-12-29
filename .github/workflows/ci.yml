@@ -3,6 +3,9 @@ name: CI
 on:
   push:
   pull_request:
+    # GOXF fork: ready_for_review re-runs the full suite when a draft is marked ready
+    # (bot self-test skips only apply to draft PRs; see ci-gate below).
+    types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
 concurrency:
@@ -25,6 +28,17 @@ permissions:
   contents: read
 
 jobs:
+  # GOXF fork (2026-12-29): shared gate / shard plan / summary from GOXF/ai-workflow
+  # (docs/ci-bot-runner.md, docs/ci-sharding.md). Public repo: everything stays on
+  # GitHub-hosted runners (free); the gate only adds "skip on a draft PR when a trusted
+  # bot self-test (scripts/ci-local.sh) already passed the same checks".
+  gate:
+    permissions: { contents: read, statuses: read }
+    uses: GOXF/ai-workflow/.github/workflows/ci-gate.yml@hark/ci-bot-gate
+  plan:
+    uses: GOXF/ai-workflow/.github/workflows/ci-plan.yml@hark/ci-sched
+    with: { need: linux, min_shards: 2, max_shards: 6, fallback_shards: 4 }
+
   # Single source of truth for branch/channel decisions.
   config:
     runs-on: ubuntu-latest
@@ -92,6 +106,8 @@ jobs:
           echo "publish=$publish is_edge=$is_edge is_tag=$is_tag"
 
   test-frontend:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -119,6 +135,8 @@ jobs:
 
   # Debug rust-embed serves from disk, so runtime tests need a built client bundle.
   test-rust:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     # Playwright 1.58 can't install browsers on Ubuntu 26.04 (ubuntu-latest
     # since October 2026)
     runs-on: ubuntu-24.04
@@ -164,7 +182,10 @@ jobs:
   test-e2e:
     # GOXF fork: e2e split into 4 parallel shards to keep one CI run under
     # 15 minutes wall clock (was ~16 min serial build + run in one job).
-    name: test-e2e (${{ matrix.shard }}/4)
+    # 2026-12-29: shard count comes from ci-plan (4 on GitHub-hosted runners).
+    name: test-e2e (${{ matrix.shard }}/${{ needs.plan.outputs.total }})
+    needs: [gate, plan]
+    if: needs.gate.outputs.skip != 'true'
     # Playwright 1.58 can't install browsers on Ubuntu 26.04 (ubuntu-latest
     # since October 2026)
     runs-on: ubuntu-24.04
@@ -177,7 +198,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - name: Setup repo
         uses: actions/checkout@v7
@@ -207,7 +228,7 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Run e2e tests
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/4
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/${{ needs.plan.outputs.total }}
 
       - name: Run browser UI tests
         if: matrix.shard == 1
@@ -225,6 +246,8 @@ jobs:
   # separate from test-e2e so the fast gate isn't blocked on a release compile;
   # runs in parallel and gates release/docker.
   test-e2e-release:
+    needs: gate
+    if: needs.gate.outputs.skip != 'true'
     # Playwright 1.58 can't install browsers on Ubuntu 26.04 (ubuntu-latest
     # since October 2026)
     runs-on: ubuntu-24.04
@@ -267,6 +290,15 @@ jobs:
           name: playwright-report-release
           path: test-results/
           retention-days: 7
+
+  # GOXF fork: one summary check (done / ci-done) for all test jobs.
+  done:
+    needs: [gate, plan, test-frontend, test-rust, test-e2e, test-e2e-release]
+    if: always()
+    uses: GOXF/ai-workflow/.github/workflows/ci-merge.yml@hark/ci-sched
+    with:
+      total: ${{ needs.plan.outputs.total || '0' }}
+      result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'failure' || 'success' }}
 
   # Compile alongside tests; publishing jobs enforce the test gate.
   build:
@@ -527,3 +559,4 @@ jobs:
             BASE_IMAGE=zefhemel/silverbullet:${{ needs.config.outputs.is_tag == 'true' && 'latest-publish' || needs.config.outputs.docker_publish_edge_tag }}
           tags: ${{ steps.website_meta.outputs.tags }}
           labels: ${{ steps.website_meta.outputs.labels }}
+
