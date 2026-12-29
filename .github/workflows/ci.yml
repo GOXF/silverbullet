@@ -1,7 +1,11 @@
 name: CI
 
 on:
+  # GOXF fork (2026-12-29): push only for main (edge publish) and tags (stable release); PR branches run via pull_request only,
+  # so a PR branch push no longer runs CI twice.
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
     # GOXF fork: ready_for_review re-runs the full suite when a draft is marked ready
     # (bot self-test skips only apply to draft PRs; see ci-gate below).
@@ -292,13 +296,22 @@ jobs:
           retention-days: 7
 
   # GOXF fork: one summary check (done / ci-done) for all test jobs.
+  # GOXF fork (2026-12-29): summary is an allow-list (same as sub2api-hark#49 fd36326): every job must be success, or explicitly
+  # skipped (gate skip / condition not met). The old deny-list (no failure/cancelled => green) reported green when a job was never picked up.
   done:
     needs: [gate, plan, test-frontend, test-rust, test-e2e, test-e2e-release]
     if: always()
     uses: GOXF/ai-workflow/.github/workflows/ci-merge.yml@hark/ci-sched
     with:
       total: ${{ needs.plan.outputs.total || '0' }}
-      result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && 'failure' || 'success' }}
+      result: >-
+        ${{ needs.gate.result == 'success'
+        && needs.plan.result == 'success'
+        && (needs.test-frontend.result == 'success' || needs.test-frontend.result == 'skipped')
+        && (needs.test-rust.result == 'success' || needs.test-rust.result == 'skipped')
+        && (needs.test-e2e.result == 'success' || needs.test-e2e.result == 'skipped')
+        && (needs.test-e2e-release.result == 'success' || needs.test-e2e-release.result == 'skipped')
+        && 'success' || 'failure' }}
 
   # Compile alongside tests; publishing jobs enforce the test gate.
   build:
