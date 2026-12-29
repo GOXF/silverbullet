@@ -123,6 +123,11 @@ jobs:
     # since October 2026)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # GOXF fork: CI test builds need no debuginfo; cuts the cold debug
+      # compile/link (the critical path) without changing what is tested.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - name: Setup repo
         uses: actions/checkout@v7
@@ -164,6 +169,11 @@ jobs:
     # since October 2026)
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      # GOXF fork: CI test builds need no debuginfo; cuts the cold debug
+      # compile/link (the critical path) without changing what is tested.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     strategy:
       fail-fast: false
       matrix:
